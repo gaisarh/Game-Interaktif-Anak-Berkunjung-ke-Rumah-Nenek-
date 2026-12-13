@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Berkunjung ke Rumah Nenek - Media Pembelajaran Interaktif</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' font-size='20'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --accent:#2f7d32;
+    --orange:#f5a623;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;overflow:hidden;background:#0e1b2a;
+    font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 35%,#16314a,#0b1622);}
+  /* 16:9 frame, letterboxed */
+  #frame{position:relative;background:#000;overflow:hidden;
+    width:min(100vw, calc(100vh * 16 / 9));
+    height:min(100vh, calc(100vw * 9 / 16));
+    box-shadow:0 10px 50px rgba(0,0,0,.5);}
+  /* screen holds the current page */
+  #screen{position:absolute;inset:0;}
+  .layer{position:absolute;inset:0;animation:fadein .32s ease both;}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  .media-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;}
+  .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1;}
+  .vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;z-index:2;transition:opacity .25s;}
+  .gameframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#dff1ff;z-index:1;}
+
+  /* clickable zones over baked-in buttons (invisible) */
+  .hot{position:absolute;transform:translate(-50%,-50%);z-index:30;cursor:pointer;
+    background:transparent;border:0;padding:0;border-radius:18%;}
+  .hot:active{transform:translate(-50%,-50%) scale(.96);}
+  .hot.round{border-radius:50%;}
+  /* gentle pulse ring to show the red dot is tappable (does not alter the dot itself) */
+  .hot.pulse::before{content:"";position:absolute;left:50%;top:50%;width:92%;height:92%;
+    transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+    box-shadow:0 0 0 2px rgba(255,80,80,.55);animation:pulsering 1.5s ease-out infinite;}
+  @keyframes pulsering{0%{opacity:.9;box-shadow:0 0 0 2px rgba(255,80,80,.65)}
+    70%{opacity:0;box-shadow:0 0 0 14px rgba(255,80,80,0)}100%{opacity:0}}
+
+  /* synthetic buttons (for pages/games without a baked button) */
+  .navbtn{position:absolute;transform:translate(-50%,-50%);z-index:32;cursor:pointer;border:0;
+    display:flex;align-items:center;justify-content:center;gap:.4em;
+    background:linear-gradient(#ffc04d,#f5981a);color:#fff;font-weight:800;
+    border-radius:999px;box-shadow:0 .25em 0 #c9780f,0 .5em .9em rgba(0,0,0,.28);
+    font-family:inherit;line-height:1;white-space:nowrap;padding:0;}
+  .navbtn:active{transform:translate(-50%,-50%) translateY(.12em);
+    box-shadow:0 .12em 0 #c9780f,0 .2em .5em rgba(0,0,0,.28);}
+  .navbtn.circle{border-radius:50%;}
+  .navbtn svg{width:58%;height:58%;display:block;}
+  .navbtn .lbl{font-size:.72em;padding-right:.3em;}
+
+  /* ripple feedback */
+  .ripple{position:absolute;border-radius:50%;pointer-events:none;z-index:60;
+    background:radial-gradient(circle,rgba(255,255,255,.65),rgba(255,255,255,0) 70%);
+    transform:translate(-50%,-50%) scale(0);animation:rip .5s ease-out forwards;mix-blend-mode:screen;}
+  @keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+
+  /* center play/pause overlay */
+  .playoverlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;
+    width:12%;aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.42);
+    display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;
+    transition:opacity .25s;}
+  .playoverlay.show{opacity:1;}
+  .playoverlay svg{width:48%;height:48%;fill:#fff;}
+
+  /* video control bar */
+  .ctrl{position:absolute;left:50%;bottom:2.5%;transform:translate(-50%,0);z-index:34;
+    display:flex;align-items:center;gap:.6em;padding:.45em .8em;border-radius:999px;
+    background:rgba(16,30,45,.62);backdrop-filter:blur(6px);
+    transition:opacity .3s;opacity:0;pointer-events:none;}
+  #frame.show-ctrl .ctrl{opacity:1;pointer-events:auto;}
+  .ctrl button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;
+    width:2.3em;height:2.3em;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .ctrl button:active{background:rgba(255,255,255,.3);}
+  .ctrl svg{width:1.1em;height:1.1em;fill:#fff;}
+  .ctrl input[type=range]{width:5.2em;accent-color:var(--orange);cursor:pointer;}
+  .ctrl .prog{width:7em;height:.5em;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden;cursor:pointer;}
+  .ctrl .prog > i{display:block;height:100%;width:0;background:var(--orange);}
+  .ctrl .tlabel{color:#fff;font-size:.72em;font-variant-numeric:tabular-nums;min-width:4.6em;text-align:center;}
+
+  /* loading spinner */
+  .spin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;
+    width:9%;aspect-ratio:1;border-radius:50%;border:.35em solid rgba(255,255,255,.25);
+    border-top-color:#fff;animation:sp 1s linear infinite;opacity:0;transition:opacity .2s;}
+  .spin.show{opacity:1;}
+  @keyframes sp{to{transform:translate(-50%,-50%) rotate(360deg)}}
+
+  /* game top helper labels */
+  .ghint{position:absolute;z-index:31;font-size:.7em;color:#17395c;font-weight:800;
+    background:rgba(255,255,255,.82);border-radius:999px;padding:.15em .55em;pointer-events:none;
+    transform:translate(-50%,-50%);}
+
+  /* orientation / fullscreen helper button */
+  #fsbtn{position:fixed;right:10px;top:10px;z-index:200;background:rgba(0,0,0,.45);color:#fff;
+    border:0;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;opacity:.6;}
+  #fsbtn:hover{opacity:1;}
+  #hintrotate{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;
+    background:#0b1622;color:#fff;text-align:center;padding:24px;font-size:16px;line-height:1.5;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <div id="screen"></div>
+  </div>
+</div>
+<button id="fsbtn">Layar penuh</button>
+<div id="hintrotate">Putar perangkat ke posisi mendatar (landscape) untuk tampilan terbaik.</div>
+
+<script>
+"use strict";
+(function(){
+  var IMG = new Set([6,7,8,9,10,34]);
+  function isImg(n){ return IMG.has(n); }
+  function pageMedia(n){ return "assets/pages/halaman_"+n+(isImg(n)?".png":".mp4"); }
+  function poster(n){ return "assets/pages/poster_"+n+".jpg"; }
+  function gameSrc(n){ return "assets/games/game"+n+".html"; }
+
+  // ---- sequence (pages + games inserted) ----
+  var SEQ=[];
+  for(var n=1;n<=14;n++)SEQ.push({t:"page",n:n});
+  SEQ.push({t:"game",n:1});
+  for(n=15;n<=18;n++)SEQ.push({t:"page",n:n});
+  SEQ.push({t:"game",n:2});
+  for(n=19;n<=23;n++)SEQ.push({t:"page",n:n});
+  SEQ.push({t:"game",n:3});
+  for(n=24;n<=28;n++)SEQ.push({t:"page",n:n});
+  SEQ.push({t:"game",n:4});
+  for(n=29;n<=34;n++)SEQ.push({t:"page",n:n});
+
+  function idxOfPage(n){ for(var i=0;i<SEQ.length;i++) if(SEQ[i].t==="page"&&SEQ[i].n===n) return i; return -1; }
+
+  // ---- icons ----
+  var IC={
+    home:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>',
+    help:'<svg viewBox="0 0 24 24"><text x="12" y="18" font-size="18" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">?</text></svg>',
+    left:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M15 4 7 12l8 8 2.5-2.5L11.8 12l5.7-5.5z"/></svg>',
+    right:'<svg viewBox="0 0 24 24"><path fill="#fff" d="M9 4 7 6.5 12.2 12 7 17.5 9 20l8-8z"/></svg>',
+    play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+    pause:'<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+    vol:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9H4zm12 3a4 4 0 0 0-2-3.5v7A4 4 0 0 0 16 12z"/></svg>',
+    mute:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9H4zm15.5 3 2-2-1.4-1.4-2 2-2-2L14.6 10l2 2-2 2 1.5 1.4 2-2 2 2 1.4-1.4z"/></svg>'
+  };
+
+  // ---- control definitions per page ----
+  // positions are percentages of the frame (center x, center y, width, height)
+  var CORNER={
+    home:{cx:4,cy:8,w:14,h:17,act:"home"},
+    help:{cx:96,cy:8,w:14,h:17,act:"help"},
+    prev:{cx:4,cy:93,w:16,h:19,act:"prev"},
+    next:{cx:96,cy:93,w:21,h:22,act:"next"}
+  };
+  // "Daftar Isi Games" map pages: red dot (current stop) -> next page
+  var MAPDOT={ 11:{cx:13.5,cy:57}, 16:{cx:39,cy:63}, 20:{cx:55,cy:67}, 26:{cx:84,cy:68} };
+
+  function controlsFor(step){
+    // returns array of control objects: {kind:'hot'|'btn', shape, cx,cy,w,h, act, icon, label}
+    var list=[];
+    if(step.t==="game"){
+      // Book-level nav kept at the TOP so it does not clash with each game's own
+      // bottom Kembali/Lanjut controls.
+      list.push({kind:"btn",shape:"pill",cx:14,cy:7,w:0,h:8.5,act:"home",icon:IC.home,label:"Daftar Isi"});
+      list.push({kind:"btn",shape:"circle",cx:27,cy:7,w:7,h:0,act:"prev",icon:IC.left});
+      list.push({kind:"btn",shape:"pill",cx:88,cy:7,w:0,h:8.5,act:"next",icon:IC.right,label:"Lanjut",rev:true});
+      return list;
+    }
+    var n=step.n;
+    if(n===1){
+      list.push({kind:"hot",shape:"rect",cx:63,cy:57,w:34,h:18,act:"next"});
+      return list;
+    }
+    if(n===6){
+      list.push({kind:"hot",shape:"rect",cx:34,cy:56,w:25,h:27,act:"go",go:7});
+      list.push({kind:"hot",shape:"rect",cx:67,cy:56,w:25,h:27,act:"go",go:8});
+      list.push({kind:"hot",shape:"rect",cx:24,cy:83,w:25,h:25,act:"go",go:9});
+      list.push({kind:"hot",shape:"rect",cx:50,cy:83,w:23,h:25,act:"go",go:10});
+      list.push({kind:"hot",shape:"rect",cx:76,cy:83,w:25,h:25,act:"go",go:11});
+      return list;
+    }
+    if(n>=7&&n<=10){
+      list.push({kind:"hot",shape:"rect",cx:48,cy:90,w:26,h:15,act:"go",go:6});
+      return list;
+    }
+    if(MAPDOT[n]){
+      // "Daftar Isi Games" map page: baked home/help/prev/next + clickable red dot
+      ["home","help","prev","next"].forEach(function(k){
+        var c=CORNER[k];
+        list.push({kind:"hot",shape:"round",cx:c.cx,cy:c.cy,w:c.w,h:c.h,act:c.act});
+      });
+      var d=MAPDOT[n];
+      list.push({kind:"hot",shape:"round",cx:d.cx,cy:d.cy,w:8,h:11,act:"next",pulse:true});
+      return list;
+    }
+    if(n===34){
+      // closing image has no baked buttons -> synthetic home + prev
+      list.push({kind:"btn",shape:"circle",cx:5,cy:9,w:8,h:0,act:"home",icon:IC.home,hint:"Daftar Isi"});
+      list.push({kind:"btn",shape:"pill",cx:12,cy:92,w:0,h:9.5,act:"prev",icon:IC.left,label:"Kembali"});
+      return list;
+    }
+    // default video content page: baked home/help/prev/next -> invisible hotspots
+    ["home","help","prev","next"].forEach(function(k){
+      var c=CORNER[k];
+      list.push({kind:"hot",shape:"round",cx:c.cx,cy:c.cy,w:c.w,h:c.h,act:c.act});
+    });
+    return list;
+  }
+
+  // ---- state ----
+  var idx=0, unlocked=false, vol=1, muted=false;
+  var screen=document.getElementById("screen");
+  var frame=document.getElementById("frame");
+  var curVideo=null, ctrlTimer=null;
+
+  function unlock(){ unlocked=true; }
+  window.addEventListener("pointerdown",unlock,{once:true});
+  window.addEventListener("keydown",unlock,{once:true});
+
+  function stopMedia(){
+    // stop any playing video / remove iframe to kill audio
+    var vids=screen.querySelectorAll("video");
+    vids.forEach(function(v){ try{v.pause();v.removeAttribute("src");v.load();}catch(e){} });
+    var ifr=screen.querySelectorAll("iframe");
+    ifr.forEach(function(f){ try{f.src="about:blank";}catch(e){} f.remove(); });
+    curVideo=null;
+    frame.classList.remove("show-ctrl");
+  }
+
+  function pct(v){ return v+"%"; }
+
+  function makeControl(c){
+    var el;
+    if(c.kind==="btn"){
+      el=document.createElement("button");
+      el.className="navbtn"+(c.shape==="circle"?" circle":"");
+      el.style.left=pct(c.cx); el.style.top=pct(c.cy);
+      if(c.shape==="circle"){
+        el.style.width="clamp(34px,7%,70px)"; el.style.height="clamp(34px,7%,70px)";
+        el.innerHTML=c.icon;
+      }else{ // pill
+        el.style.height="clamp(30px,8.5%,64px)";
+        el.style.padding="0 clamp(10px,1.6%,20px)";
+        el.style.fontSize="clamp(13px,2.4vh,26px)";
+        var ic='<span style="width:1.15em;height:1.15em;display:flex">'+c.icon+'</span>';
+        var lb='<span class="lbl">'+c.label+'</span>';
+        el.innerHTML = c.rev ? (lb+ic) : (ic+lb);
+      }
+    }else{
+      el=document.createElement("button");
+      el.className="hot"+(c.shape==="round"?" round":"")+(c.pulse?" pulse":"");
+      el.style.left=pct(c.cx); el.style.top=pct(c.cy);
+      el.style.width=pct(c.w); el.style.height=pct(c.h);
+    }
+    el.setAttribute("aria-label", c.act+(c.go?(" "+c.go):""));
+    el.addEventListener("click",function(ev){
+      ripple(ev);
+      doAction(c);
+    });
+    return el;
+  }
+
+  function ripple(ev){
+    var r=frame.getBoundingClientRect();
+    var d=document.createElement("span");
+    d.className="ripple";
+    var size=Math.max(r.width,r.height)*0.12;
+    d.style.width=size+"px"; d.style.height=size+"px";
+    d.style.left=(ev.clientX-r.left)+"px";
+    d.style.top=(ev.clientY-r.top)+"px";
+    frame.appendChild(d);
+    setTimeout(function(){d.remove();},520);
+  }
+
+  function doAction(c){
+    switch(c.act){
+      case "next": go(idx+1); break;
+      case "prev": go(idx-1); break;
+      case "home": jump(6); break;
+      case "help": jump(9); break;
+      case "go": jump(c.go); break;
+    }
+  }
+
+  function jump(n){ var i=idxOfPage(n); if(i>=0) go(i); }
+
+  function go(i){
+    if(i<0) i=0; if(i>=SEQ.length) i=SEQ.length-1;
+    idx=i; render();
+  }
+
+  function fmt(t){ t=Math.max(0,Math.floor(t||0)); var m=Math.floor(t/60),s=t%60; return m+":"+(s<10?"0":"")+s; }
+
+  function render(){
+    stopMedia();
+    screen.innerHTML="";
+    var step=SEQ[idx];
+    var layer=document.createElement("div");
+    layer.className="layer";
+
+    if(step.t==="game"){
+      var ifr=document.createElement("iframe");
+      ifr.className="gameframe";
+      ifr.setAttribute("allow","autoplay; fullscreen");
+      ifr.src=gameSrc(step.n);
+      layer.appendChild(ifr);
+    } else if(isImg(step.n)){
+      var img=document.createElement("img");
+      img.className="media-img"; img.src=pageMedia(step.n); img.alt="Halaman "+step.n;
+      layer.appendChild(img);
+    } else {
+      // video page with poster
+      var pimg=document.createElement("img");
+      pimg.className="poster"; pimg.src=poster(step.n); pimg.alt="Halaman "+step.n;
+      layer.appendChild(pimg);
+      var v=document.createElement("video");
+      v.className="vid"; v.src=pageMedia(step.n); v.playsInline=true; v.preload="auto";
+      v.setAttribute("playsinline",""); v.setAttribute("webkit-playsinline","");
+      v.volume=vol; v.muted=muted; v.style.opacity="0"; // show poster until it actually plays
+      layer.appendChild(v);
+      curVideo=v;
+      buildVideoControls(layer,v);
+    }
+
+    // controls (nav)
+    var ctl=controlsFor(step);
+    ctl.forEach(function(c){
+      layer.appendChild(makeControl(c));
+      if(c.hint){
+        var h=document.createElement("span");
+        h.className="ghint"; h.textContent=c.hint;
+        h.style.left=pct(c.cx); h.style.top=pct(c.cy+6.5);
+        layer.appendChild(h);
+      }
+    });
+
+    screen.appendChild(layer);
+  }
+
+  function buildVideoControls(layer,v){
+    // center play overlay
+    var ov=document.createElement("div"); ov.className="playoverlay";
+    ov.innerHTML=IC.play; layer.appendChild(ov);
+    var spin=document.createElement("div"); spin.className="spin"; layer.appendChild(spin);
+
+    // bottom control bar
+    var bar=document.createElement("div"); bar.className="ctrl";
+    var bPlay=document.createElement("button"); bPlay.innerHTML=IC.pause;
+    var bVol=document.createElement("button"); bVol.innerHTML= muted?IC.mute:IC.vol;
+    var rng=document.createElement("input"); rng.type="range"; rng.min=0;rng.max=1;rng.step=0.05;rng.value=muted?0:vol;
+    var prog=document.createElement("div"); prog.className="prog"; var pi=document.createElement("i"); prog.appendChild(pi);
+    var tl=document.createElement("span"); tl.className="tlabel"; tl.textContent="0:00 / 0:00";
+    bar.appendChild(bPlay); bar.appendChild(bVol); bar.appendChild(rng); bar.appendChild(prog); bar.appendChild(tl);
+    layer.appendChild(bar);
+
+    function showOverlay(ic,persist){ ov.innerHTML=ic; ov.classList.add("show");
+      if(!persist){ clearTimeout(ov._t); ov._t=setTimeout(function(){ov.classList.remove("show");},700);} }
+    function setPlaying(p){ bPlay.innerHTML=p?IC.pause:IC.play; }
+
+    v.addEventListener("waiting",function(){spin.classList.add("show");});
+    v.addEventListener("playing",function(){spin.classList.remove("show");v.style.opacity=1;ov.classList.remove("show");setPlaying(true);});
+    v.addEventListener("canplay",function(){spin.classList.remove("show");});
+    v.addEventListener("pause",function(){ if(!v.ended){setPlaying(false); showOverlay(IC.play,true);} });
+    v.addEventListener("play",function(){setPlaying(true);});
+    v.addEventListener("ended",function(){
+      setPlaying(false); v.style.opacity=0; // reveal poster (final composed frame)
+      ov.classList.remove("show");
+    });
+    v.addEventListener("timeupdate",function(){
+      if(v.duration){ pi.style.width=(v.currentTime/v.duration*100)+"%";
+        tl.textContent=fmt(v.currentTime)+" / "+fmt(v.duration);}
+    });
+
+    function toggle(){
+      if(v.ended || v.paused){
+        if(v.ended){ v.currentTime=0; }
+        v.style.opacity=1;
+        var p=v.play(); if(p&&p.catch)p.catch(function(){ showOverlay(IC.play,true); });
+      } else { v.pause(); }
+    }
+    // center tap toggles (but not when tapping a nav button/control — those stop propagation area)
+    v.addEventListener("click",function(e){ toggle(); });
+    ov.addEventListener("click",function(){ toggle(); });
+    bPlay.addEventListener("click",function(e){e.stopPropagation(); toggle(); kickCtrl();});
+    bVol.addEventListener("click",function(e){e.stopPropagation();
+      muted=!muted; v.muted=muted; bVol.innerHTML=muted?IC.mute:IC.vol; rng.value=muted?0:vol; kickCtrl();});
+    rng.addEventListener("input",function(e){e.stopPropagation();
+      vol=parseFloat(rng.value); muted=(vol===0); v.muted=muted; v.volume=vol;
+      bVol.innerHTML=muted?IC.mute:IC.vol; kickCtrl();});
+    prog.addEventListener("click",function(e){e.stopPropagation();
+      var r=prog.getBoundingClientRect(); var f=(e.clientX-r.left)/r.width;
+      if(v.duration){ v.currentTime=Math.max(0,Math.min(1,f))*v.duration; v.style.opacity=1; } kickCtrl();});
+
+    // attempt autoplay
+    v.muted=muted;
+    var pr=v.play();
+    if(pr&&pr.catch){ pr.catch(function(){ // autoplay blocked -> keep nice poster, offer play
+      v.style.opacity=0; setPlaying(false); showOverlay(IC.play,true);
+    }); }
+    kickCtrl();
+  }
+
+  function kickCtrl(){
+    frame.classList.add("show-ctrl");
+    clearTimeout(ctrlTimer);
+    ctrlTimer=setTimeout(function(){ frame.classList.remove("show-ctrl"); },2800);
+  }
+  frame.addEventListener("pointermove",function(){ if(curVideo) kickCtrl(); });
+  frame.addEventListener("pointerdown",function(){ if(curVideo) kickCtrl(); });
+
+  // ---- keyboard ----
+  window.addEventListener("keydown",function(e){
+    if(e.key==="ArrowRight"){ go(idx+1); }
+    else if(e.key==="ArrowLeft"){ go(idx-1); }
+    else if(e.key==="Home"){ jump(6); }
+    else if(e.key==="?"){ jump(9); }
+    else if(e.key===" "){ if(curVideo){ e.preventDefault();
+      if(curVideo.paused||curVideo.ended){curVideo.style.opacity=1;if(curVideo.ended)curVideo.currentTime=0;curVideo.play();} else curVideo.pause(); } }
+  });
+
+  // ---- swipe ----
+  var sx=0,sy=0,st=0;
+  frame.addEventListener("touchstart",function(e){ var t=e.changedTouches[0]; sx=t.clientX;sy=t.clientY;st=Date.now(); },{passive:true});
+  frame.addEventListener("touchend",function(e){ var t=e.changedTouches[0];
+    var dx=t.clientX-sx, dy=t.clientY-sy, dt=Date.now()-st;
+    if(dt<600 && Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.6){
+      if(dx<0) go(idx+1); else go(idx-1);
+    }
+  },{passive:true});
+
+  // ---- fullscreen ----
+  document.getElementById("fsbtn").addEventListener("click",function(){
+    var d=document.documentElement;
+    if(!document.fullscreenElement){ (d.requestFullscreen||d.webkitRequestFullscreen||function(){}).call(d); }
+    else { (document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document); }
+  });
+
+  // orientation hint on small portrait phones
+  function checkOri(){
+    var small=Math.min(window.innerWidth,window.innerHeight)<500;
+    var portrait=window.innerHeight>window.innerWidth;
+    document.getElementById("hintrotate").style.display=(small&&portrait)?"flex":"none";
+  }
+  window.addEventListener("resize",checkOri); checkOri();
+
+  // start
+  render();
+})();
+</script>
+</body>
+</html>
